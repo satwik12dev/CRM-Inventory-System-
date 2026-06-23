@@ -1,0 +1,372 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import "./Profile.css";
+import AddProduct from "./AddProduct";
+
+function Profile() {
+const [user, setUser] = useState(null);
+const navigate = useNavigate();
+const [products, setProducts] = useState([]);
+const [showAddProduct, setShowAddProduct] = useState(false);
+
+
+
+useEffect(() => {
+  const fetchData = async () => {
+    try {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        navigate("/");
+        return;
+      }
+
+      const profileRes = await axios.get(
+        "http://localhost:3000/inventory/user_profile",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const productRes = await axios.get(
+        "http://localhost:3000/inventory/get-products",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setUser(profileRes.data);
+      setProducts(productRes.data.products);
+
+    } catch (error) {
+      console.error(error);
+      navigate("/");
+    }
+  };
+
+  fetchData();
+}, [navigate]);
+
+
+
+const handleLogout = async () => {
+try {
+const token = localStorage.getItem("token");
+
+  await axios.post(
+    "http://localhost:3000/inventory/logout",
+    {},
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+} catch (err) {
+  console.log(err);
+}
+
+localStorage.removeItem("token");
+navigate("/");
+
+};
+const totalProducts = products.length;
+
+const inStock = products.filter(
+  (p) => Number(p.stock) > 10
+).length;
+
+const lowStock = products.filter(
+  (p) => Number(p.stock) > 0 &&
+         Number(p.stock) <= 10
+).length;
+
+const outOfStock = products.filter(
+  (p) => Number(p.stock) === 0
+).length;
+
+const inventoryValue = products.reduce(
+  (sum, p) =>
+    sum +
+    Number(p.price) * Number(p.stock),
+  0
+);
+if (!user) return <h2>Loading...</h2>;
+
+return (
+  <div className="dashboard">
+
+    {/* Sidebar */}
+    <aside className="sidebar">
+      <div className="logo">
+      <span>IP</span>
+      </div>
+
+      <ul className="sidebar-menu">
+        <li className="active" onClick={() => navigate("/profile")}>
+          🏠 Dashboard
+        </li>
+
+        <li onClick={() => setShowAddProduct(true)}>
+          ➕ Add Product
+        </li>
+
+        <li onClick={() => navigate("/products")}>
+          📦 My Products
+        </li>
+
+        <li onClick={() => navigate("/account")}>
+          👤 Profile
+        </li>
+      </ul>
+
+      <div className="logout-btn" onClick={handleLogout}>
+        🚪 Logout
+      </div>
+
+      <div className="user-card">
+        <div className="small-avatar">
+          {user.name.charAt(0).toUpperCase()}
+        </div>
+
+        <div>
+          <h4>{user.name}</h4>
+          <p>{user.email}</p>
+        </div>
+      </div>
+    </aside>
+
+    {/* Main Content */}
+    <div className="main-content">
+
+      {/* Topbar */}
+      <div className="topbar">
+
+        <div className="header-user">
+          <span className="notification">🔔</span>
+
+          <div className="avatar-mini">
+            {user.name.charAt(0).toUpperCase()}
+          </div>
+
+          <span>{user.name}</span>
+        </div>
+      </div>
+
+      {/* Welcome Banner */}
+      <div className="welcome-banner">
+
+        <div className="welcome-left">
+          <div className="avatar large">
+            {user.name.charAt(0).toUpperCase()}
+          </div>
+
+          <div>
+            <h1>Welcome Back, {user.name} 👋</h1>
+            <p>{user.email}</p>
+          </div>
+        </div>
+
+        <div className="banner-text">
+          <h3>Stay organized. Stay ahead.</h3>
+          <p>You're doing great!</p>
+        </div>
+
+      </div>
+
+      {/* Stats Cards */}
+      <div className="stats-grid">
+
+  <div className="stat-card">
+    <div className="stat-icon">💰</div>
+    <h2>₹{inventoryValue.toLocaleString()}</h2>
+    <p>Inventory Value</p>
+  </div>
+
+  <div className="stat-card">
+    <div className="stat-icon">📦</div>
+    <h2>{totalProducts}</h2>
+    <p>Total Products</p>
+  </div>
+
+  <div className="stat-card">
+    <div className="stat-icon">🟢</div>
+    <h2>{inStock}</h2>
+    <p>In Stock</p>
+  </div>
+
+  <div className="stat-card">
+    <div className="stat-icon">🟡</div>
+    <h2>{lowStock}</h2>
+    <p>Low Stock</p>
+  </div>
+
+  <div className="stat-card">
+    <div className="stat-icon">🔴</div>
+    <h2>{outOfStock}</h2>
+    <p>Out Of Stock</p>
+  </div>
+
+</div>
+
+      {/* Quick Actions + Activity */}
+      <div className="content-row">
+
+        <div className="quick-actions-container">
+          <h2>Quick Actions</h2>
+
+          <div className="quick-actions">
+
+            <div
+              className="action-card"
+              onClick={() => setShowAddProduct(true)}
+            >
+              <div className="action-icon">➕</div>
+              <h3>Add Product</h3>
+              <p>Create new inventory item</p>
+            </div>
+
+            <div
+              className="action-card"
+              onClick={() => navigate("/products")}
+            >
+              <div className="action-icon">📦</div>
+              <h3>My Products</h3>
+              <p>Manage inventory</p>
+            </div>
+
+            <div
+              className="action-card"
+              onClick={() => navigate("/account")}
+            >
+              <div className="action-icon">👤</div>
+              <h3>Profile</h3>
+              <p>Manage account</p>
+            </div>
+
+          </div>
+        </div>
+
+        <div className="activity-card">
+          <h2>Activity Overview</h2>
+
+          <div className="activity-item">
+            🛒 Product Added
+          </div>
+
+          <div className="activity-item">
+            ✏️ Product Updated
+          </div>
+
+          <div className="activity-item">
+            ⚠️ Low Stock Alert
+          </div>
+
+          <div className="activity-item">
+            📦 Product Out of Stock
+          </div>
+        </div>
+
+      </div>
+
+      {/* Recent Products */}
+      <div className="table-section">
+        <div className="table-header">
+          <h2>Recent Products</h2>
+        </div>
+
+        <table>
+          <thead>
+  <tr>
+    <th>Product</th>
+    <th>Price</th>
+    <th>Stock</th>
+    <th>Status</th>
+  </tr>
+</thead>
+
+          <tbody>
+  {products.length === 0 ? (
+    <tr>
+      <td colSpan="5">No Products Found</td>
+    </tr>
+  ) : (
+    products.slice(0, 5).map((product) => (
+      <tr key={product.pro_id}>
+        <td>
+  <div className="product-info">
+    <img
+      src={`http://localhost:3000/uploads/${product.image}`}
+      alt={product.name}
+      className="product-img"
+      onError={(e) => {
+        e.target.style.display = "none";
+      }}
+    />
+
+    <span>{product.name}</span>
+  </div>
+</td>
+
+        <td>₹{product.price}</td>
+
+        <td>{product.stock}</td>
+        <td>
+  <span
+    className={
+      Number(product.stock) === 0
+        ? "status out-stock"
+        : Number(product.stock) <= 10
+        ? "status low-stock"
+        : "status in-stock"
+    }
+  >
+    {Number(product.stock) === 0
+      ? "Out Of Stock"
+      : Number(product.stock) <= 10
+      ? "Low Stock"
+      : "In Stock"}
+  </span>
+</td>
+      </tr>
+    ))
+  )}
+</tbody>
+        </table>
+      </div>
+    {showAddProduct && (
+  <div
+    className="modal-overlay"
+    onClick={() => setShowAddProduct(false)}
+  >
+    <div
+      className="modal-content"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        className="close-modal"
+        onClick={() => setShowAddProduct(false)}
+      >
+        ✕
+      </button>
+
+      <AddProduct
+        onSuccess={() => {
+          setShowAddProduct(false);
+          window.location.reload();
+        }}
+      />
+    </div>
+  </div>
+)}
+    </div>
+  </div>
+);
+}
+
+export default Profile;
