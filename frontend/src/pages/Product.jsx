@@ -10,12 +10,19 @@ function Products() {
   const [searchTerm, setSearchTerm] = useState("");
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+
 
   const navigate = useNavigate();
-
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  const openEditModal = (product) => {
+    setEditingProduct(product);
+    setShowEditModal(true);
+  };
 
   const fetchProducts = async () => {
     try {
@@ -60,7 +67,7 @@ function Products() {
     try {
       const token = localStorage.getItem("token");
       await axios.delete(
-        `http://localhost:3000/inventory/delete-product/${pro_id}`,
+        `http://localhost:3000/inventory/delete/${pro_id}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -73,6 +80,37 @@ function Products() {
       alert("Failed to delete product. Please try again.");
     }
   };
+
+
+  const handleUpdate = async () => {
+  try {
+    const token = localStorage.getItem("token");
+
+    await axios.patch(
+      `http://localhost:3000/inventory/update/${editingProduct.pro_id}`,
+      {
+        name: editingProduct.name,
+        price: editingProduct.price,
+        stock: editingProduct.stock,
+        description: editingProduct.description,
+        review: editingProduct.review,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    setShowEditModal(false);
+    fetchProducts();
+
+    alert("Product updated successfully!");
+  } catch (error) {
+    console.error(error);
+    alert("Failed to update product");
+  }
+};
 
   const filteredProducts = products.filter(
     (product) =>
@@ -271,9 +309,7 @@ function Products() {
                     <div className="product-actions">
                       <button
                         className="btn-edit"
-                        onClick={() =>
-                          navigate(`/edit-product/${product.pro_id}`)
-                        }
+                        onClick={() => openEditModal(product)}
                       >
                         ✏️ Edit
                       </button>
@@ -354,6 +390,87 @@ function Products() {
             className="full-image"
             onClick={(e) => e.stopPropagation()}
           />
+        </div>
+      )}
+      {showEditModal && editingProduct && (
+        <div
+          className="modal-overlay"
+          onClick={() => setShowEditModal(false)}
+        >
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2>Edit Product</h2>
+            <input
+              type="text"
+              value={editingProduct.name}
+                  onChange={(e) =>
+                setEditingProduct({
+                  ...editingProduct,
+                  name: e.target.value,
+                })
+              }     
+            />
+
+            <input
+              type="number"
+                  value={editingProduct.price}
+              onChange={(e) =>
+                setEditingProduct({
+                  ...editingProduct,
+                  price: e.target.value,
+                })
+              }
+            />
+
+            <input
+              type="number"
+              value={editingProduct.review}
+              onChange={(e) =>
+                setEditingProduct({
+                  ...editingProduct,
+                        review: e.target.value,
+                })
+              }
+            />
+            <input
+              type="number"
+              value={editingProduct.stock}
+              onChange={(e) =>
+                setEditingProduct({
+                  ...editingProduct,
+                  stock: e.target.value,
+                })
+              }
+            />
+
+            <textarea
+              value={editingProduct.description || ""}
+              onChange={(e) =>
+                setEditingProduct({
+                      ...editingProduct,
+                  description: e.target.value,
+                })
+              }
+            />
+
+            <div className="edit-actions">
+              <button
+              className="btn-cancel"
+                onClick={() => setShowEditModal(false)}
+              >
+                Cancel
+              </button>
+
+              <button
+                className="btn-save"
+                    onClick={handleUpdate}
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

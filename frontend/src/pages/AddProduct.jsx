@@ -7,6 +7,7 @@ function AddProduct({ onSuccess }) {
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [stock, setStock] = useState("");
+  const [review, setReview] = useState("");
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -25,6 +26,7 @@ function AddProduct({ onSuccess }) {
       formData.append("description", description);
       formData.append("stock", stock);
       formData.append("image", image);
+      formData.append("review", review)
 
       await axios.post(
         "http://localhost:3000/inventory/add-products",
@@ -89,6 +91,13 @@ function AddProduct({ onSuccess }) {
           placeholder="📝 Product Description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
+          required
+        />
+        <input
+          type="number"
+          placeholder="📊 Reviews"
+          value={review}
+          onChange={(e) => setReview(e.target.value)}
           required
         />
 

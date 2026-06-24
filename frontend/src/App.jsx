@@ -6,6 +6,8 @@ import ForgotPassword  from "./pages/Forgotpassword";
 import ResetPassword from "./pages/ResetPassword";
 import AddProduct from "./pages/AddProduct";
 import Products  from "./pages/Product";
+import Account from "./pages/Account";
+
 function App() {
   return (
     <BrowserRouter>
@@ -19,7 +21,7 @@ function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/add-product" element={<AddProduct />} />
         <Route path="/products" element={<Products />} />
-        {/* // <Route path="/account" element={<Account />} />  */}
+        <Route path="/account" element={<Account />} /> 
       </Routes>
     </BrowserRouter>
   );

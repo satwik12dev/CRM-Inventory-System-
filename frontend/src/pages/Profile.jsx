@@ -3,14 +3,18 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "./Profile.css";
 import AddProduct from "./AddProduct";
+import { useRef } from "react";
+
 
 function Profile() {
 const [user, setUser] = useState(null);
 const navigate = useNavigate();
 const [products, setProducts] = useState([]);
 const [showAddProduct, setShowAddProduct] = useState(false);
+const [activities, setActivities] = useState([]);
+const [showStockAlert, setShowStockAlert] = useState(true);
 
-
+const emailTriggered = useRef(false);
 
 useEffect(() => {
   const fetchData = async () => {
@@ -43,11 +47,48 @@ useEffect(() => {
       setUser(profileRes.data);
       setProducts(productRes.data.products);
 
+    const activityRes = await axios.get(
+  "http://localhost:3000/inventory/activity",
+  {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  }
+);
+
+setActivities(activityRes.data.activities);
+    const criticalProducts = productRes.data.products.filter(
+  (p) => Number(p.stock) <= 5
+);
+
+if (
+  criticalProducts.length > 0 &&
+  !emailTriggered.current
+) {
+  emailTriggered.current = true;
+
+  try {
+    await axios.post(
+      "http://localhost:3000/inventory/send-low-stock-alert",
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+  } catch (err) {
+    console.log(err);
+  }
+}
+
     } catch (error) {
       console.error(error);
       navigate("/");
+      
     }
   };
+ 
 
   fetchData();
 }, [navigate]);
@@ -96,11 +137,39 @@ const inventoryValue = products.reduce(
     Number(p.price) * Number(p.stock),
   0
 );
+
+const criticalStockProducts = products.filter(
+  (product) => Number(product.stock) <= 5
+);
+
+
+
 if (!user) return <h2>Loading...</h2>;
 
 return (
   <div className="dashboard">
+    {showStockAlert && criticalStockProducts.length > 0 && (
+    <div className="stock-popup">
+      <button
+        className="close-stock-popup"
+        onClick={() => setShowStockAlert(false)}
+      >
+        ✕
+      </button>
 
+      <h4>⚠️ Low Stock Alert</h4>
+
+      {criticalStockProducts.map((product) => (
+        <div
+          key={product.pro_id}
+          className="stock-popup-item"
+        >
+          <strong>{product.name}</strong>
+          <span>{product.stock} left</span>
+        </div>
+      ))}
+    </div>
+  )}
     {/* Sidebar */}
     <aside className="sidebar">
       <div className="logo">
@@ -143,7 +212,7 @@ return (
 
     {/* Main Content */}
     <div className="main-content">
-
+      
       {/* Topbar */}
       <div className="topbar">
 
@@ -253,24 +322,37 @@ return (
         </div>
 
         <div className="activity-card">
-          <h2>Activity Overview</h2>
+  <h2>Recent Activity</h2>
 
-          <div className="activity-item">
-            🛒 Product Added
-          </div>
+  {activities.length > 0 ? (
+    activities.map((activity) => (
+      <div
+        className="activity-item"
+        key={activity.activity_id}
+      >
+        {activity.action === "PRODUCT_ADDED" && "➕"}
+        {activity.action === "PRODUCT_UPDATED" && "♻️"}
+        {activity.action === "PRODUCT_DELETED" && "❌ "}
 
-          <div className="activity-item">
-            ✏️ Product Updated
-          </div>
+        {activity.product_name}
 
-          <div className="activity-item">
-            ⚠️ Low Stock Alert
-          </div>
-
-          <div className="activity-item">
-            📦 Product Out of Stock
-          </div>
-        </div>
+        <small
+          style={{
+            display: "block",
+            color: "#64748b",
+            marginTop: "4px",
+          }}
+        >
+          {new Date(activity.created_at).toLocaleString()}
+        </small>
+      </div>
+    ))
+  ) : (
+    <div className="activity-item">
+      No recent activity
+    </div>
+  )}
+</div>
 
       </div>
 
