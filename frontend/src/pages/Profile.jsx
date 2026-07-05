@@ -4,7 +4,7 @@ import axios from "axios";
 import "./Profile.css";
 import AddProduct from "./AddProduct";
 import { useRef } from "react";
-
+ 
 
 function Profile() {
 const [user, setUser] = useState(null);
@@ -141,6 +141,21 @@ const inventoryValue = products.reduce(
 const criticalStockProducts = products.filter(
   (product) => Number(product.stock) <= 5
 );
+const formatCurrency = (value) => {
+  if (value >= 10000000) {
+    return `${(value / 10000000).toFixed(2)} Cr`;
+  }
+
+  if (value >= 100000) {
+    return `${(value / 100000).toFixed(2)} Lakh`;
+  }
+
+  if (value >= 1000) {
+    return `${(value / 1000).toFixed(2)} K`;
+  }
+
+  return value.toLocaleString("en-IN");
+};
 
 
 
@@ -149,66 +164,96 @@ if (!user) return <h2>Loading...</h2>;
 return (
   <div className="dashboard">
     {showStockAlert && criticalStockProducts.length > 0 && (
-    <div className="stock-popup">
-      <button
-        className="close-stock-popup"
-        onClick={() => setShowStockAlert(false)}
+  <div className="stock-popup">
+    <button
+      className="close-stock-popup"
+      onClick={() => setShowStockAlert(false)}
+    >
+      ✕
+    </button>
+
+    <h4>⚠️ Low Stock Alert</h4>
+
+    {criticalStockProducts.map((product) => (
+      <div
+        key={product.pro_id}
+        className="stock-popup-item"
+        onClick={() => navigate("/products")}
+        style={{ cursor: "pointer" }}
       >
-        ✕
-      </button>
-
-      <h4>⚠️ Low Stock Alert</h4>
-
-      {criticalStockProducts.map((product) => (
-        <div
-          key={product.pro_id}
-          className="stock-popup-item"
-        >
-          <strong>{product.name}</strong>
-          <span>{product.stock} left</span>
-        </div>
-      ))}
-    </div>
-  )}
+        <strong>{product.name}</strong>
+        <span>{product.stock} left</span>
+      </div>
+    ))}
+  </div>
+)}
     {/* Sidebar */}
-    <aside className="sidebar">
-      <div className="logo">
-      <span>IP</span>
+    {/* Sidebar */}
+
+<aside className="sidebar">
+  <div className="brand">
+    <div className="sidebar-brand">
+  <img
+    src="/inventorypro-logo.png"
+    alt="InventoryPro Logo"
+    className="sidebar-logo"
+  />
+</div>
+
+  </div>
+
+  <p className="menu-label">Main Menu</p>
+
+  <ul className="sidebar-menu">
+    <li className="active" onClick={() => navigate("/profile")}>
+      <span className="menu-icon">🏠</span>
+      <span>Dashboard</span>
+    </li>
+
+<li onClick={() => setShowAddProduct(true)}>
+  <span className="menu-icon">➕</span>
+  <span>Add Product</span>
+</li>
+
+<li onClick={() => navigate("/products")}>
+  <span className="menu-icon">📦</span>
+  <span>My Products</span>
+</li>
+
+<li onClick={() => navigate("/account")}>
+  <span className="menu-icon">👤</span>
+  <span>Profile</span>
+</li>
+
+  </ul>
+
+  <div className="sidebar-bottom">
+    <div
+      className="user-card"
+      onClick={() => navigate("/account")}
+      role="button"
+      tabIndex={0}
+    >
+      <div className="small-avatar">
+        {user?.name?.charAt(0).toUpperCase() || "U"}
       </div>
 
-      <ul className="sidebar-menu">
-        <li className="active" onClick={() => navigate("/profile")}>
-          🏠 Dashboard
-        </li>
+  <div className="user-info">
+    <h4>{user?.name || "User"}</h4>
+    <p>{user?.email || "user@example.com"}</p>
+  </div>
 
-        <li onClick={() => setShowAddProduct(true)}>
-          ➕ Add Product
-        </li>
+  <span className="profile-arrow">›</span>
+</div>
 
-        <li onClick={() => navigate("/products")}>
-          📦 My Products
-        </li>
+<button className="logout-btn" onClick={handleLogout}>
+  <span>🚪</span>
+  <span>Logout</span>
+</button>
 
-        <li onClick={() => navigate("/account")}>
-          👤 Profile
-        </li>
-      </ul>
+  </div>
+</aside>
 
-      <div className="logout-btn" onClick={handleLogout}>
-        🚪 Logout
-      </div>
-
-      <div className="user-card">
-        <div className="small-avatar">
-          {user.name.charAt(0).toUpperCase()}
-        </div>
-
-        <div>
-          <h4>{user.name}</h4>
-          <p>{user.email}</p>
-        </div>
-      </div>
-    </aside>
 
     {/* Main Content */}
     <div className="main-content">
@@ -253,7 +298,7 @@ return (
 
   <div className="stat-card">
     <div className="stat-icon">💰</div>
-    <h2>₹{inventoryValue.toLocaleString()}</h2>
+    <h2>₹{formatCurrency(inventoryValue)}</h2>
     <p>Inventory Value</p>
   </div>
 
@@ -324,36 +369,31 @@ return (
         <div className="activity-card">
   <h2>Recent Activity</h2>
 
-  {activities.length > 0 ? (
-    activities.map((activity) => (
-      <div
-        className="activity-item"
-        key={activity.activity_id}
-      >
-        {activity.action === "PRODUCT_ADDED" && "➕"}
-        {activity.action === "PRODUCT_UPDATED" && "♻️"}
-        {activity.action === "PRODUCT_DELETED" && "❌ "}
-
-        {activity.product_name}
-
-        <small
-          style={{
-            display: "block",
-            color: "#64748b",
-            marginTop: "4px",
-          }}
+  <div className="activity-list">
+    {activities.length > 0 ? (
+      activities.map((activity) => (
+        <div
+          className="activity-item"
+          key={activity.activity_id}
         >
-          {new Date(activity.created_at).toLocaleString()}
-        </small>
-      </div>
-    ))
-  ) : (
-    <div className="activity-item">
-      No recent activity
-    </div>
-  )}
-</div>
+          {activity.action === "PRODUCT_ADDED" && "➕"}
+          {activity.action === "PRODUCT_UPDATED" && "♻️"}
+          {activity.action === "PRODUCT_DELETED" && "❌"}
 
+          {activity.product_name}
+
+          <small>
+            {new Date(activity.created_at).toLocaleString()}
+          </small>
+        </div>
+      ))
+    ) : (
+      <div className="activity-item">
+        No recent activity
+      </div>
+    )}
+  </div>
+</div>
       </div>
 
       {/* Recent Products */}

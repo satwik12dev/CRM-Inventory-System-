@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
-import "./Login.css"
+import "./Login.css";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -23,17 +23,23 @@ function Login() {
       localStorage.setItem("token", res.data.token);
 
       alert("Login Successful");
-
       navigate("/profile");
     } catch (error) {
       alert(error.response?.data?.message || "Login Failed");
     }
   };
 
- return (
+  return (
     <div className="login-container">
       <div className="login-card">
-      <div className="logo">S</div>
+        <div className="brand">
+          <img
+            src="/inventorypro-logo.png"
+            alt="InventoryPro Logo"
+            className="brand-logo"
+          />
+        </div>
+
         <h2>Welcome Back 👋</h2>
         <p className="subtitle">Login to your account</p>
 
@@ -43,6 +49,7 @@ function Login() {
             placeholder="Enter Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            required
           />
 
           <input
@@ -50,6 +57,7 @@ function Login() {
             placeholder="Enter Password"
             value={password_hash}
             onChange={(e) => setPassword(e.target.value)}
+            required
           />
 
           <button type="submit">Login</button>

@@ -3,6 +3,14 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import "./Products.css";
 import AddProduct from "./AddProduct";
+import {
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+  Loader2,
+  CheckCircle2,
+  X,
+} from "lucide-react";
 
 function Products() {
   const [products, setProducts] = useState([]);
@@ -10,19 +18,23 @@ function Products() {
   const [searchTerm, setSearchTerm] = useState("");
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [loading, setLoading] = useState(true);
+
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [updating, setUpdating] = useState(false);
+
+  const [deleteProduct, setDeleteProduct] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const [openActionId, setOpenActionId] = useState(null);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
 
   const navigate = useNavigate();
+
   useEffect(() => {
     fetchProducts();
   }, []);
-
-  const openEditModal = (product) => {
-    setEditingProduct(product);
-    setShowEditModal(true);
-  };
 
   const fetchProducts = async () => {
     try {
@@ -33,7 +45,7 @@ function Products() {
         return;
       }
 
-      const res = await axios.get(
+      const response = await axios.get(
         "http://localhost:3000/inventory/get-products",
         {
           headers: {
@@ -42,99 +54,151 @@ function Products() {
         }
       );
 
-      setProducts(res.data.products);
-      setLoading(false);
+      setProducts(response.data.products || []);
     } catch (error) {
       console.error("Fetch Products Error:", error);
-      setLoading(false);
+
       if (error.response?.status === 401) {
         localStorage.removeItem("token");
         navigate("/");
       }
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    navigate("/");
+  const confirmLogout = () => {
+  localStorage.removeItem("token");
+  setShowLogoutModal(false);
+  navigate("/");
+};
+
+const [toast, setToast] = useState({
+  show: false,
+  message: "",
+  type: "success",
+});
+  const openEditModal = (product) => {
+    setEditingProduct({ ...product });
+    setShowEditModal(true);
+    setOpenActionId(null);
   };
 
-  const handleDelete = async (pro_id) => {
-    if (!window.confirm("Are you sure you want to delete this product?")) {
-      return;
-    }
+  const showToast = (message, type = "success") => {
+  setToast({
+    show: true,
+    message,
+    type,
+  });
+
+  setTimeout(() => {
+    setToast((currentToast) => ({
+      ...currentToast,
+      show: false,
+    }));
+  }, 3000);
+};
+  const handleUpdate = async () => {
+    if (!editingProduct) return;
 
     try {
+      setUpdating(true);
+
       const token = localStorage.getItem("token");
-      await axios.delete(
-        `http://localhost:3000/inventory/delete/${pro_id}`,
+
+      await axios.patch(
+        `http://localhost:3000/inventory/update/${editingProduct.pro_id}`,
+        {
+          name: editingProduct.name,
+          price: editingProduct.price,
+          stock: editingProduct.stock,
+          description: editingProduct.description,
+          review: editingProduct.review,
+        },
         {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         }
       );
-      fetchProducts();
+
+      setShowEditModal(false);
+setEditingProduct(null);
+await fetchProducts();
+showToast("Product updated successfully!");
     } catch (error) {
-      console.error("Delete Error:", error);
-      alert("Failed to delete product. Please try again.");
+      console.error("Update Error:", error);
+      alert("Failed to update product");
+    } finally {
+      setUpdating(false);
     }
   };
 
+  const handleDelete = async () => {
+    if (!deleteProduct) return;
 
-  const handleUpdate = async () => {
-  try {
-    const token = localStorage.getItem("token");
+    try {
+      setDeleting(true);
 
-    await axios.patch(
-      `http://localhost:3000/inventory/update/${editingProduct.pro_id}`,
-      {
-        name: editingProduct.name,
-        price: editingProduct.price,
-        stock: editingProduct.stock,
-        description: editingProduct.description,
-        review: editingProduct.review,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
+      const token = localStorage.getItem("token");
 
-    setShowEditModal(false);
-    fetchProducts();
+      await axios.delete(
+        `http://localhost:3000/inventory/delete/${deleteProduct.pro_id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      setDeleteProduct(null);
+await fetchProducts();
+showToast("Product deleted successfully!");
+    } catch (error) {
+      console.error("Delete Error:", error);
+      alert("Failed to delete product. Please try again.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
-    alert("Product updated successfully!");
-  } catch (error) {
-    console.error(error);
-    alert("Failed to update product");
-  }
-};
+  const filteredProducts = products.filter((product) => {
+    const productName = product.name?.toLowerCase() || "";
+    const brandName = product.brand?.toLowerCase() || "";
+    const query = searchTerm.toLowerCase();
 
-  const filteredProducts = products.filter(
-    (product) =>
-      product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (product.brand && product.brand.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+    return productName.includes(query) || brandName.includes(query);
+  });
+
+  const formatCurrency = (value) => {
+    const amount = Number(value || 0);
+
+    if (amount >= 10000000) return `${(amount / 10000000).toFixed(2)} Cr`;
+    if (amount >= 100000) return `${(amount / 100000).toFixed(2)} Lakh`;
+    if (amount >= 1000) return `${(amount / 1000).toFixed(2)} K`;
+
+    return amount.toLocaleString("en-IN");
+  };
 
   const totalProducts = products.length;
-  const inStock = products.filter((p) => Number(p.stock) > 10).length;
+  const inStock = products.filter((product) => Number(product.stock) > 10).length;
   const lowStock = products.filter(
-    (p) => Number(p.stock) > 0 && Number(p.stock) <= 10
+    (product) =>
+      Number(product.stock) > 0 && Number(product.stock) <= 10
   ).length;
-  const outOfStock = products.filter((p) => Number(p.stock) === 0).length;
+  const outOfStock = products.filter(
+    (product) => Number(product.stock) === 0
+  ).length;
+
   const inventoryValue = products.reduce(
-  (sum, product) =>
-    sum +
-    Number(product.price || 0) *
-    Number(product.stock || 0),
-  0
-);
+    (sum, product) =>
+      sum + Number(product.price || 0) * Number(product.stock || 0),
+    0
+  );
+
   if (loading) {
     return (
       <div className="loading-container">
-        <div className="loading-spinner"></div>
+        <div className="loading-spinner" />
         <p>Loading your products...</p>
       </div>
     );
@@ -142,36 +206,45 @@ function Products() {
 
   return (
     <div className="products-page">
-      {/* ========== NAVBAR ========== */}
       <nav className="navbar">
-        
+        <div
+          className="products-brand"
+          onClick={() => navigate("/profile")}
+        >
+          <img
+            src="/inventorypro-logo.png"
+            alt="InventoryPro"
+            className="products-brand-logo"
+          />
+        </div>
 
         <ul className="nav-links">
           <li onClick={() => navigate("/profile")}>
-            <span className="nav-icon">📊</span> Dashboard
+            <span className="nav-icon">📊</span>
+            Dashboard
           </li>
 
-          {/* Add Product Dropdown */}
           <li onClick={() => setShowAddProduct(true)}>
-  <span className="nav-icon">➕</span>
-  Add Product
-</li>
+            <span className="nav-icon">➕</span>
+            Add Product
+          </li>
 
           <li className="active" onClick={() => navigate("/products")}>
-            <span className="nav-icon">📋</span> My Products
+            <span className="nav-icon">📋</span>
+            My Products
           </li>
 
           <li onClick={() => navigate("/account")}>
-            <span className="nav-icon">👤</span> Profile
+            <span className="nav-icon">👤</span>
+            Profile
           </li>
-
-          <li className="logout" onClick={handleLogout}>
-            <span className="nav-icon">🚪</span> Logout
-          </li>
+          <li className="logout" onClick={() => setShowLogoutModal(true)}>
+  <span className="nav-icon">🚪</span>
+  Logout
+</li>
         </ul>
       </nav>
 
-      {/* ========== HEADER ========== */}
       <div className="products-header">
         <div>
           <h1>My Products</h1>
@@ -181,13 +254,15 @@ function Products() {
         <div className="toolbar">
           <div className="search-wrapper">
             <span className="search-icon">🔍</span>
+
             <input
               type="text"
               className="search-input"
               placeholder="Search products..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(event) => setSearchTerm(event.target.value)}
             />
+
             {searchTerm && (
               <button
                 className="search-clear"
@@ -200,7 +275,6 @@ function Products() {
         </div>
       </div>
 
-      {/* ========== STATS GRID ========== */}
       <div className="stats-grid">
         <div className="stat-card">
           <div className="stat-card-top">
@@ -236,14 +310,13 @@ function Products() {
 
         <div className="stat-card">
           <div className="stat-card-top">
-            <h2>₹{inventoryValue.toLocaleString()}</h2>
+            <h2>₹{formatCurrency(inventoryValue)}</h2>
             <div className="stat-icon">💰</div>
           </div>
           <p>Inventory Value</p>
         </div>
       </div>
 
-      {/* ========== PRODUCTS GRID ========== */}
       <div className="products-grid">
         {products.length > 0 ? (
           filteredProducts.length > 0 ? (
@@ -252,20 +325,19 @@ function Products() {
                 ? `http://localhost:3000/uploads/${product.image}`
                 : "https://placehold.co/600x400/eef0f7/8a8aa0?text=No+Image";
 
+              const stockStatus =
+                Number(product.stock) === 0
+                  ? "out"
+                  : Number(product.stock) <= 10
+                  ? "low"
+                  : "in";
+
               return (
                 <div className="product-card" key={product.pro_id}>
-                  <span
-                    className={`stock-badge ${
-                      Number(product.stock) === 0
-                        ? "out"
-                        : Number(product.stock) <= 10
-                        ? "low"
-                        : "in"
-                    }`}
-                  >
-                    {Number(product.stock) === 0
+                  <span className={`stock-badge ${stockStatus}`}>
+                    {stockStatus === "out"
                       ? "Out of Stock"
-                      : Number(product.stock) <= 10
+                      : stockStatus === "low"
                       ? "Low Stock"
                       : "In Stock"}
                   </span>
@@ -276,8 +348,8 @@ function Products() {
                       alt={product.name}
                       className="product-image"
                       onClick={() => setSelectedImage(imageUrl)}
-                      onError={(e) => {
-                        e.target.src =
+                      onError={(event) => {
+                        event.currentTarget.src =
                           "https://placehold.co/600x400/eef0f7/8a8aa0?text=No+Image";
                       }}
                     />
@@ -293,32 +365,62 @@ function Products() {
                     </div>
 
                     <div className="product-price">
-                      ₹{Number(product.price).toLocaleString()}
+                      ₹{Number(product.price || 0).toLocaleString("en-IN")}
                     </div>
 
                     <div className="product-meta">
                       <div className="product-rating">
-                        <span className="stars">★</span>{" "}
+                        <span className="stars">★</span>
                         {product.review || "0.0"}
                       </div>
+
                       <div className="product-stock-info">
                         📦 Stock: {product.stock}
                       </div>
                     </div>
 
-                    <div className="product-actions">
-                      <button
-                        className="btn-edit"
-                        onClick={() => openEditModal(product)}
-                      >
-                        ✏️ Edit
-                      </button>
-                      <button
-                        className="btn-delete"
-                        onClick={() => handleDelete(product.pro_id)}
-                      >
-                        🗑️ Delete
-                      </button>
+                    <div className="product-actions product-actions-shadcn">
+                      <div className="product-action-menu">
+                        <button
+                          type="button"
+                          className="product-more-btn"
+                          onClick={() =>
+                            setOpenActionId(
+                              openActionId === product.pro_id
+                                ? null
+                                : product.pro_id
+                            )
+                          }
+                          aria-label={`Actions for ${product.name}`}
+                        >
+                          <MoreHorizontal size={20} />
+                        </button>
+
+                        {openActionId === product.pro_id && (
+                          <div className="product-action-dropdown">
+                            <button
+                              type="button"
+                              className="action-item edit-action"
+                              onClick={() => openEditModal(product)}
+                            >
+                              <Pencil size={16} />
+                              Edit Product
+                            </button>
+
+                            <button
+                              type="button"
+                              className="action-item delete-action"
+                              onClick={() => {
+                                setDeleteProduct(product);
+                                setOpenActionId(null);
+                              }}
+                            >
+                              <Trash2 size={16} />
+                              Delete Product
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -328,12 +430,8 @@ function Products() {
             <div className="empty-state">
               <div className="empty-icon">🔍</div>
               <h2>No Products Found</h2>
-              <p>
-                We couldn't find any products matching "{searchTerm}"
-              </p>
-              <button onClick={() => setSearchTerm("")}>
-                Clear Search
-              </button>
+              <p>We couldn't find any products matching "{searchTerm}"</p>
+              <button onClick={() => setSearchTerm("")}>Clear Search</button>
             </div>
           )
         ) : (
@@ -348,7 +446,6 @@ function Products() {
         )}
       </div>
 
-      {/* ========== ADD PRODUCT MODAL ========== */}
       {showAddProduct && (
         <div
           className="modal-overlay"
@@ -356,7 +453,7 @@ function Products() {
         >
           <div
             className="modal-content"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           >
             <button
               className="close-modal"
@@ -366,16 +463,16 @@ function Products() {
             </button>
 
             <AddProduct
-              onSuccess={() => {
-                setShowAddProduct(false);
-                fetchProducts();
-              }}
+              onSuccess={async () => {
+  setShowAddProduct(false);
+  await fetchProducts();
+  showToast("Product added successfully!");
+}}
             />
           </div>
         </div>
       )}
 
-      {/* ========== IMAGE MODAL ========== */}
       {selectedImage && (
         <div className="image-modal" onClick={() => setSelectedImage(null)}>
           <button
@@ -384,80 +481,126 @@ function Products() {
           >
             ✕
           </button>
+
           <img
             src={selectedImage}
             alt="Preview"
             className="full-image"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           />
         </div>
       )}
+
       {showEditModal && editingProduct && (
         <div
           className="modal-overlay"
-          onClick={() => setShowEditModal(false)}
+          onClick={() => !updating && setShowEditModal(false)}
         >
           <div
-            className="modal-content"
-            onClick={(e) => e.stopPropagation()}
+            className="modal-content edit-product-modal"
+            onClick={(event) => event.stopPropagation()}
           >
-            <h2>Edit Product</h2>
-            <input
-              type="text"
-              value={editingProduct.name}
-                  onChange={(e) =>
-                setEditingProduct({
-                  ...editingProduct,
-                  name: e.target.value,
-                })
-              }     
-            />
+            <div className="edit-modal-header">
+              <div>
+                <h2>Edit Product</h2>
+                <p>Update your product details below.</p>
+              </div>
 
-            <input
-              type="number"
-                  value={editingProduct.price}
-              onChange={(e) =>
-                setEditingProduct({
-                  ...editingProduct,
-                  price: e.target.value,
-                })
-              }
-            />
+              <button
+                className="close-modal"
+                disabled={updating}
+                onClick={() => setShowEditModal(false)}
+              >
+                ✕
+              </button>
+            </div>
 
-            <input
-              type="number"
-              value={editingProduct.review}
-              onChange={(e) =>
-                setEditingProduct({
-                  ...editingProduct,
-                        review: e.target.value,
-                })
-              }
-            />
-            <input
-              type="number"
-              value={editingProduct.stock}
-              onChange={(e) =>
-                setEditingProduct({
-                  ...editingProduct,
-                  stock: e.target.value,
-                })
-              }
-            />
-
-            <textarea
-              value={editingProduct.description || ""}
-              onChange={(e) =>
-                setEditingProduct({
+            <div className="edit-form-grid">
+              <div className="edit-field full-width">
+                <label>Product Name</label>
+                <input
+                  type="text"
+                  value={editingProduct.name || ""}
+                  placeholder="Enter product name"
+                  onChange={(event) =>
+                    setEditingProduct({
                       ...editingProduct,
-                  description: e.target.value,
-                })
-              }
-            />
+                      name: event.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="edit-field">
+                <label>Price</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editingProduct.price || ""}
+                  placeholder="Enter price"
+                  onChange={(event) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      price: event.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="edit-field">
+                <label>Stock Quantity</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editingProduct.stock || ""}
+                  placeholder="Enter stock"
+                  onChange={(event) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      stock: event.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="edit-field full-width">
+                <label>Rating</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="5"
+                  step="0.1"
+                  value={editingProduct.review || ""}
+                  placeholder="Enter rating (0 to 5)"
+                  onChange={(event) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      review: event.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="edit-field full-width">
+                <label>Description</label>
+                <textarea
+                  rows="4"
+                  value={editingProduct.description || ""}
+                  placeholder="Write a short product description"
+                  onChange={(event) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      description: event.target.value,
+                    })
+                  }
+                />
+              </div>
+            </div>
 
             <div className="edit-actions">
               <button
-              className="btn-cancel"
+                className="btn-cancel"
+                disabled={updating}
                 onClick={() => setShowEditModal(false)}
               >
                 Cancel
@@ -465,14 +608,142 @@ function Products() {
 
               <button
                 className="btn-save"
-                    onClick={handleUpdate}
+                disabled={updating}
+                onClick={handleUpdate}
               >
-                Save Changes
+                {updating ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {deleteProduct && (
+        <div
+          className="delete-modal-overlay"
+          onClick={() => !deleting && setDeleteProduct(null)}
+        >
+          <div
+            className="delete-confirm-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="delete-icon-wrap">
+              <Trash2 size={24} />
+            </div>
+
+            <h2>Delete product?</h2>
+
+            <p>
+              Are you sure you want to delete{" "}
+              <strong>{deleteProduct.name}</strong>? This action cannot be
+              undone.
+            </p>
+
+            <div className="delete-confirm-actions">
+              <button
+                type="button"
+                className="delete-cancel-btn"
+                disabled={deleting}
+                onClick={() => setDeleteProduct(null)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="delete-confirm-btn"
+                disabled={deleting}
+                onClick={handleDelete}
+              >
+                {deleting ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={17} />
+                    Delete Product
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+        
+      )}
+      {showLogoutModal && (
+  <div
+    className="delete-modal-overlay"
+    onClick={() => setShowLogoutModal(false)}
+  >
+    <div
+      className="logout-confirm-modal"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <div className="logout-icon-wrap">
+        🚪
+      </div>
+
+      <h2>Logout from InventoryPro?</h2>
+
+      <p>
+        You will need to log in again to access your inventory dashboard.
+      </p>
+
+      <div className="delete-confirm-actions">
+        <button
+          type="button"
+          className="delete-cancel-btn"
+          onClick={() => setShowLogoutModal(false)}
+        >
+          Stay Logged In
+        </button>
+
+        <button
+          type="button"
+          className="logout-confirm-btn"
+          onClick={confirmLogout}
+        >
+          Logout
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+{toast.show && (
+  <div className={`app-toast ${toast.type}`}>
+    <div className="toast-icon">
+      <CheckCircle2 size={22} />
+    </div>
+
+    <div className="toast-content">
+      <strong>Success</strong>
+      <p>{toast.message}</p>
+    </div>
+
+    <button
+      type="button"
+      className="toast-close-btn"
+      onClick={() =>
+        setToast((currentToast) => ({
+          ...currentToast,
+          show: false,
+        }))
+      }
+      aria-label="Close notification"
+    >
+      <X size={18} />
+    </button>
+  </div>
+)}
     </div>
   );
 }

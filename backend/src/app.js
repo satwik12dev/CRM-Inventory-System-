@@ -10,12 +10,12 @@ const cors = require('cors');
 const nodemailer = require("nodemailer");
 const upload = require("./middleware/multer")
 const addProduct = require("./controller/add.product")
+const fs = require("fs");
+const path = require("path");
+const logActivity = require("./utils/activityLogger")
 
 app.use(express.json())
-app.use(cors({
-    origin: 'http://localhost:5173',
-    credentials: true
-}))
+app.use(cors())
 
 
 const otpStore = {}; 
@@ -482,8 +482,238 @@ app.get("/inventory/get-products", authenticate, async (req, res) => {
   }
 });
 
-const path = require("path");
-
+/**
+ * USE it is use to access all the files present in the upload folder
+ * endpoints => /uploads
+ */
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
+/**
+ * DELETE this delete is used to delete the product for the particular user logged in user
+ * endpoints => /inventory/delete
+ */
+
+
+app.delete("/inventory/delete/:pro_id", authenticate, async (req, res) => {
+  try {
+    const { pro_id } = req.params;
+
+    const [products] = await pool.query(
+      "SELECT name, image FROM products WHERE pro_id = ?",
+      [pro_id]
+    );
+
+    if (products.length === 0) {
+      return res.status(404).json({
+        message: "Product not found",
+      });
+    }
+
+    const product = products[0];
+
+    if (product.image) {
+      const imagePath = path.join(
+        __dirname,
+        "../uploads",
+        product.image
+      );
+
+      if (fs.existsSync(imagePath)) {
+        fs.unlinkSync(imagePath);
+      }
+    }
+
+    await pool.query(
+      "DELETE FROM products WHERE pro_id = ?",
+      [pro_id]
+    );
+
+    await logActivity(
+      req.user.id,
+      "PRODUCT_DELETED",
+      product.name
+    );
+
+    res.json({
+      message: "Product and image deleted successfully",
+    });
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      message: "Server error",
+    });
+  }
+});
+
+/**
+ * PATCH this is used to update the details of the products 
+ * endpoints =>     /inventory/update/:pro_id
+ */
+app.patch("/inventory/update/:pro_id", authenticate, async (req, res) => {
+  try {
+    const { pro_id } = req.params;
+    const updates = req.body;
+
+    const [product] = await pool.query(
+      "SELECT name FROM products WHERE pro_id = ?",
+      [pro_id]
+    );
+
+    const fields = [];
+    const values = [];
+
+    Object.entries(updates).forEach(([key, value]) => {
+      fields.push(`${key} = ?`);
+      values.push(value);
+    });
+
+    values.push(pro_id);
+
+    const query = `
+      UPDATE products
+      SET ${fields.join(", ")}
+      WHERE pro_id = ?
+    `;
+
+    await pool.query(query, values);
+
+    await logActivity(
+      req.user.id,
+      "PRODUCT_UPDATED",
+      product[0]?.name || "Product"
+    );
+
+    res.json({
+      message: "Product updated successfully",
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      message: "Server error",
+    });
+  }
+});
+
+app.get("/inventory/activity",authenticate,async (req, res) => {
+    const [activities] = await pool.query(
+      `SELECT *
+       FROM activity_logs
+       WHERE user_id=?
+       ORDER BY created_at DESC
+       LIMIT 10`,
+      [req.user.id]
+    );
+
+    res.json({
+      activities,
+    });
+  }
+);
+
+
+app.post("/inventory/send-low-stock-alert", authenticate, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const [users] = await pool.query(
+      `SELECT name, email FROM users WHERE id = ?`,
+      [userId]
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const user = users[0];
+
+    const [products] = await pool.query(
+      `
+        SELECT name, stock
+        FROM products
+        WHERE user_id = ?
+          AND stock <= 5
+      `,
+      [userId]
+    );
+
+    if (products.length === 0) {
+      return res.json({
+        success: true,
+        message: "No low stock products",
+      });
+    }
+
+    const productList = products
+      .map(
+        (product) => `
+          <li style="margin-bottom: 8px;">
+            <strong>${product.name}</strong> — ${product.stock} left
+          </li>
+        `
+      )
+      .join("");
+
+    await transporter.sendMail({
+      from: `"Inventory Pro" <${process.env.EMAIL_USER}>`,
+      to: user.email,
+      subject: "⚠️ Low Stock Alert - Inventory Pro",
+      html: `
+        <div style="font-family: Arial, sans-serif; background: #f4f7fc; padding: 30px;">
+          <div style="max-width: 650px; margin: auto; background: white; border-radius: 16px; overflow: hidden;">
+            
+            <div style="background: #2563eb; padding: 28px; text-align: center; color: white;">
+              <h1 style="margin: 0;">📦 Inventory Pro</h1>
+              <p style="margin: 10px 0 0;">Smart Inventory Management</p>
+            </div>
+
+            <div style="padding: 32px;">
+              <h2 style="color: #0f172a;">Hello ${user.name} 👋</h2>
+
+              <p style="color: #475569; line-height: 1.7;">
+                Some products in your inventory are running low.
+              </p>
+
+              <div style="background: #fff7ed; border-left: 5px solid #f97316; padding: 18px; border-radius: 10px;">
+                <h3 style="margin-top: 0; color: #ea580c;">⚠️ Low Stock Products</h3>
+                <ul style="color: #334155; line-height: 1.7;">
+                  ${productList}
+                </ul>
+              </div>
+
+              <div style="text-align: center; margin-top: 30px;">
+                <a
+                  href="http://localhost:5173/profile"
+                  style="background: #2563eb; color: white; padding: 13px 24px; border-radius: 9px; text-decoration: none; font-weight: bold;"
+                >
+                  Open Dashboard
+                </a>
+              </div>
+            </div>
+
+            <div style="background: #f8fafc; padding: 20px; text-align: center; color: #64748b; font-size: 13px;">
+              © 2026 Inventory Pro CRM<br />
+              Automated stock notification.
+            </div>
+          </div>
+        </div>
+      `,
+    });
+
+    return res.json({
+      success: true,
+      message: "Low-stock alert email sent",
+    });
+  } catch (err) {
+    console.error("Email Alert Error:", err);
+
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+  }
+});
 module.exports = app
