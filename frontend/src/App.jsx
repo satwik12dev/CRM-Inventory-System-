@@ -2,10 +2,10 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Profile from "./pages/Profile";
-import ForgotPassword  from "./pages/Forgotpassword";
+import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import AddProduct from "./pages/AddProduct";
-import Products  from "./pages/Product";
+import Products from "./pages/Product";
 import Account from "./pages/Account";
 
 function App() {
@@ -16,12 +16,10 @@ function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password/:token"element={<ResetPassword />} />
-        <Route path="/add-product" element={<AddProduct />} />
-        <Route path="/profile" element={<Profile />} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
         <Route path="/add-product" element={<AddProduct />} />
         <Route path="/products" element={<Products />} />
-        <Route path="/account" element={<Account />} /> 
+        <Route path="/account" element={<Account />} />
       </Routes>
     </BrowserRouter>
   );

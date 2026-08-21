@@ -1,6 +1,12 @@
-const app = require("./src/app")
-const conn = require("./src/db/db")
-conn()
-app.listen(3000, (req,res) => {
-    console.log("Server running on port 3000")
-})
+require("dotenv").config();
+const app = require("./src/app");
+const initDb = require("./src/config/initDb");
+
+const PORT = process.env.PORT || 3000;
+
+// Initialize database tables asynchronously
+initDb();
+
+app.listen(PORT, () => {
+    console.log(`🚀 Server running smoothly on port ${PORT}`);
+});
