@@ -19,7 +19,6 @@ import {
 import api, { API_BASE_URL } from "../api/api";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
-import AddProduct from "./AddProduct";
 import Toast from "../components/Toast";
 
 export function Profile() {
@@ -27,7 +26,6 @@ export function Profile() {
   const [products, setProducts] = useState([]);
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [showLowStockAlert, setShowLowStockAlert] = useState(true);
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
 
@@ -114,14 +112,13 @@ export function Profile() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex">
       <Toast toast={toast} onClose={() => setToast({ show: false, message: "", type: "success" })} />
-      <Sidebar user={user} onAddProductClick={() => setShowAddProductModal(true)} />
+      <Sidebar user={user} />
 
       <main className="flex-1 md:ml-64 p-4 md:p-8 max-w-7xl mx-auto w-full min-w-0">
         <Navbar
           title={`Welcome back, ${user?.name || "User"} 👋`}
           subtitle="Real-time stock valuation & inventory overview"
           user={user}
-          onAddProductClick={() => setShowAddProductModal(true)}
           lowStockCount={criticalProducts.length}
         />
 
@@ -282,7 +279,7 @@ export function Profile() {
             <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Quick Controls</h3>
 
             <div
-              onClick={() => setShowAddProductModal(true)}
+              onClick={() => navigate("/add-product")}
               className="figma-card p-4 flex items-center gap-4 cursor-pointer group hover:border-blue-500 transition-all"
             >
               <div className="w-11 h-11 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
@@ -391,7 +388,7 @@ export function Profile() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-700">
+            <table className="w-full text-left text-xs text-slate-700 min-w-[500px]">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[11px]">
                   <th className="pb-3 px-3">Product Name</th>
@@ -404,7 +401,13 @@ export function Profile() {
                 {products.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="py-8 text-center text-slate-400">
-                      No products added yet. Click "+ Add Product" to get started.
+                      <span>No products added yet. </span>
+                      <button
+                        onClick={() => navigate("/add-product")}
+                        className="text-blue-600 font-bold hover:underline cursor-pointer ml-1 inline-flex items-center gap-1"
+                      >
+                        + Add Product
+                      </button>
                     </td>
                   </tr>
                 ) : (
@@ -462,25 +465,6 @@ export function Profile() {
           </div>
         </div>
       </main>
-
-      {/* Add Product Modal Overlay */}
-      {showAddProductModal && (
-        <div
-          onClick={() => setShowAddProductModal(false)}
-          className="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs animate-in fade-in"
-        >
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-xl my-auto">
-            <AddProduct
-              onSuccess={(msg) => {
-                setShowAddProductModal(false);
-                triggerToast(msg || "Product added to catalog!");
-                loadDashboardData();
-              }}
-              onClose={() => setShowAddProductModal(false)}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

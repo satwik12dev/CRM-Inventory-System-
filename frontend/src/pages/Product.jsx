@@ -19,7 +19,6 @@ import {
 import api, { API_BASE_URL } from "../api/api";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
-import AddProduct from "./AddProduct";
 import Toast from "../components/Toast";
 
 export function Products() {
@@ -34,8 +33,7 @@ export function Products() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
 
-  // Modals
-  const [showAddModal, setShowAddModal] = useState(false);
+  // Zoom Image State
   const [selectedZoomImage, setSelectedZoomImage] = useState(null);
 
   // Edit Modal
@@ -83,12 +81,12 @@ export function Products() {
     fetchProductsAndUser();
 
     if (searchParams.get("add") === "true") {
-      setShowAddModal(true);
+      navigate("/add-product");
     }
     if (searchParams.get("filter")) {
       setStockFilter(searchParams.get("filter"));
     }
-  }, [searchParams]);
+  }, [searchParams, navigate]);
 
   // Edit Submit
   const handleUpdateProduct = async (e) => {
@@ -168,21 +166,20 @@ export function Products() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex">
       <Toast toast={toast} onClose={() => setToast({ show: false, message: "", type: "success" })} />
-      <Sidebar user={user} onAddProductClick={() => setShowAddModal(true)} />
+      <Sidebar user={user} />
 
       <main className="flex-1 md:ml-64 p-4 md:p-8 max-w-7xl mx-auto w-full min-w-0">
         <Navbar
           title="Catalog Inventory"
           subtitle="Manage, search, edit and remove stock items"
           user={user}
-          onAddProductClick={() => setShowAddModal(true)}
           lowStockCount={lowStockCount}
         />
 
         {/* Toolbar */}
-        <div className="figma-card p-4 mb-6 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="figma-card p-4 mb-6 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
           {/* Search Input */}
-          <div className="relative w-full md:w-80">
+          <div className="relative w-full lg:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -197,7 +194,7 @@ export function Products() {
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -205,7 +202,7 @@ export function Products() {
           </div>
 
           {/* Filter Pills & Sort */}
-          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full lg:w-auto justify-start sm:justify-end">
             <div className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs">
               {[
                 { id: "all", label: "All" },
@@ -296,7 +293,7 @@ export function Products() {
               </button>
             ) : (
               <button
-                onClick={() => setShowAddModal(true)}
+                onClick={() => navigate("/add-product")}
                 className="px-5 py-2.5 rounded-xl btn-primary text-xs font-bold shadow-md"
               >
                 + Add Product Now
@@ -412,9 +409,9 @@ export function Products() {
           </div>
         ) : (
           /* TABLE VIEW */
-          <div className="figma-card p-6">
+          <div className="figma-card p-4 sm:p-6 overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-700">
+              <table className="w-full text-left text-xs text-slate-700 min-w-[600px]">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[11px]">
                     <th className="pb-3 px-3">Product Name</th>
@@ -452,8 +449,8 @@ export function Products() {
                                 <Boxes className="w-5 h-5 text-slate-400" />
                               )}
                             </div>
-                            <div>
-                              <span className="font-bold text-slate-900 block">{prod.name}</span>
+                            <div className="min-w-0">
+                              <span className="font-bold text-slate-900 block truncate max-w-[180px] sm:max-w-xs">{prod.name}</span>
                               <span className="text-[11px] text-slate-500 font-medium line-clamp-1">{prod.description || "—"}</span>
                             </div>
                           </div>
@@ -476,7 +473,7 @@ export function Products() {
                                 setEditingProduct({ ...prod });
                                 setShowEditModal(true);
                               }}
-                              className="p-1.5 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-600 hover:text-white"
+                              className="p-1.5 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-600 hover:text-white cursor-pointer"
                               title="Edit"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
@@ -484,7 +481,7 @@ export function Products() {
                             {/* Red Delete */}
                             <button
                               onClick={() => setDeleteProduct(prod)}
-                              className="p-1.5 rounded-lg btn-danger"
+                              className="p-1.5 rounded-lg btn-danger cursor-pointer"
                               title="Delete"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -502,7 +499,7 @@ export function Products() {
 
         {/* Pagination Bar */}
         {totalPages > 1 && (
-          <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-4">
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200 pt-4 text-center sm:text-left">
             <span className="text-xs font-semibold text-slate-500">
               Showing Page <strong className="text-slate-900">{currentPage}</strong> of <strong className="text-slate-900">{totalPages}</strong>
             </span>
@@ -510,14 +507,14 @@ export function Products() {
               <button
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                className="px-3 py-1.5 rounded-xl btn-secondary text-xs font-bold flex items-center gap-1 disabled:opacity-40"
+                className="px-3 py-1.5 rounded-xl btn-secondary text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" /> Previous
               </button>
               <button
                 disabled={currentPage === totalPages}
                 onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                className="px-3 py-1.5 rounded-xl btn-secondary text-xs font-bold flex items-center gap-1 disabled:opacity-40"
+                className="px-3 py-1.5 rounded-xl btn-secondary text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
               >
                 Next <ChevronRight className="w-4 h-4" />
               </button>
@@ -526,34 +523,15 @@ export function Products() {
         )}
       </main>
 
-      {/* Add Product Modal */}
-      {showAddModal && (
-        <div
-          onClick={() => setShowAddModal(false)}
-          className="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs animate-in fade-in"
-        >
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-xl my-auto">
-            <AddProduct
-              onSuccess={(msg) => {
-                setShowAddModal(false);
-                triggerToast(msg || "Product added!");
-                fetchProductsAndUser();
-              }}
-              onClose={() => setShowAddModal(false)}
-            />
-          </div>
-        </div>
-      )}
-
       {/* Edit Product Modal */}
       {showEditModal && editingProduct && (
         <div
           onClick={() => !updating && setShowEditModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs animate-in fade-in overflow-y-auto"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white p-6 rounded-2xl border border-slate-200 shadow-xl"
+            className="w-full max-w-lg bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xl max-h-[90vh] overflow-y-auto my-auto"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
