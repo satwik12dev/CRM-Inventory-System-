@@ -7,7 +7,7 @@ const jwt = require("jsonwebtoken")
 const generatetoken = require("./utils/jwt")
 const authenticate = require('./middleware/auth');
 const cors = require('cors');
-const nodemailer = require("nodemailer");
+const { sendEmail, isMailerConfigured } = require("./utils/mailer");
 const upload = require("./middleware/multer")
 const addProduct = require("./controller/add.product")
 const fs = require("fs");
@@ -19,13 +19,6 @@ app.use(cors())
 
 
 const otpStore = {};
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
 
 /**
  * GET used to get the user full profile
@@ -163,11 +156,11 @@ app.post("/inventory/forgot-password", async (req, res) => {
     const resetLink = `${clientUrl}/reset-password/${resetToken}`;
 
     try {
-      if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-        await transporter.sendMail({
-          from: `"InventoryPro" <${process.env.EMAIL_USER}>`,
+      if (isMailerConfigured()) {
+        await sendEmail({
           to: email,
           subject: "Reset Your Password — InventoryPro",
+          senderName: "InventoryPro",
           html: `
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en">
@@ -281,11 +274,11 @@ app.post("/inventory/forgot-password", async (req, res) => {
 `,
         });
       } else {
-        console.warn("⚠️ SMTP credentials not configured. Reset link generated:");
+        console.warn("⚠️ Brevo credentials not configured. Reset link generated:");
         console.log(`🔑 [DEV RESET LINK] for ${email}: ${resetLink}`);
       }
     } catch (mailErr) {
-      console.warn("⚠️ Nodemailer Warning:", mailErr.message);
+      console.warn("⚠️ Brevo Mail Warning:", mailErr.message);
       console.log(`🔑 [DEV RESET LINK] for ${email}: ${resetLink}`);
     }
 
@@ -496,11 +489,11 @@ app.post("/inventory/send-otp", async (req, res) => {
     };
 
     try {
-      if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-        await transporter.sendMail({
-          from: `"InventoryPro" <${process.env.EMAIL_USER}>`,
+      if (isMailerConfigured()) {
+        await sendEmail({
           to: email,
           subject: "Your Verification Code — InventoryPro",
+          senderName: "InventoryPro",
           html: `
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en">
@@ -612,11 +605,11 @@ app.post("/inventory/send-otp", async (req, res) => {
 `
         });
       } else {
-        console.warn("⚠️ SMTP credentials not configured. OTP generated for dev mode:");
+        console.warn("⚠️ Brevo credentials not configured. OTP generated for dev mode:");
         console.log(`🔑 [DEV OTP] for ${email}: ${otp}`);
       }
     } catch (mailErr) {
-      console.warn("⚠️ Nodemailer Warning:", mailErr.message);
+      console.warn("⚠️ Brevo Mail Warning:", mailErr.message);
       console.log(`🔑 [DEV OTP] for ${email}: ${otp}`);
     }
 
@@ -900,11 +893,11 @@ app.post("/inventory/send-low-stock-alert", authenticate, async (req, res) => {
       .join("");
 
     try {
-      if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-        await transporter.sendMail({
-          from: `"Inventory Pro" <${process.env.EMAIL_USER}>`,
+      if (isMailerConfigured()) {
+        await sendEmail({
           to: user.email,
           subject: "⚠️ Low Stock Alert - Inventory Pro",
+          senderName: "Inventory Pro",
           html: `
             <div style="font-family: Arial, sans-serif; background: #f4f7fc; padding: 30px;">
               <div style="max-width: 650px; margin: auto; background: white; border-radius: 16px; overflow: hidden;">
